@@ -106,7 +106,7 @@ insert into urea_recipients (email) values ('reportes@tu-dominio.com');
 ```
 
 
-El cron de Hostinger corre **cada hora** porque su reloj no está en hora de Colombia. El endpoint solo envía el reporte cuando la hora en `TZ_REPORT` (Bogotá) está en `REPORT_HOURS` (por defecto `0,4,8,12,16,20`); en las demás responde `{"status":"skipped"}` sin consultar Scania. Para forzar un envío manual añade `?force=1` a la URL.
+El cron de Hostinger corre **cada hora** porque su reloj no está en hora de Colombia. El endpoint envía el reporte cuando el último horario de `REPORT_HOURS` (hora de `TZ_REPORT`, por defecto Bogotá: `0,4,8,12,16,20`) todavía no tiene un envío exitoso en `urea_job_runs`; en las demás llamadas responde `{"status":"skipped"}` sin consultar Scania. Así, si Hostinger no lanza una llamada, la siguiente llamada horaria **recupera** ese reporte. Los dry-run no cuentan como envío. Para forzar un envío manual añade `?force=1` a la URL.
 El endpoint exige `Authorization: Bearer <CRON_SECRET>` (el mismo valor configurado en Vercel).
 
 **d) Disparo manual.** Para probar sin esperar al cron:
