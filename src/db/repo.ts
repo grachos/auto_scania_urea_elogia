@@ -13,6 +13,8 @@ export interface Repo {
   /** Returns run id, or null if a 'running' run younger than 10 min exists. */
   startRun(now?: Date): Promise<string | null>;
   finishRun(id: string, status: 'ok' | 'error', detail?: string): Promise<void>;
+  /** Start time of the latest successful (non dry-run) run, or null. */
+  lastOkRun(): Promise<Date | null>;
 }
 
 export const LOCK_MS = 10 * 60 * 1000;
@@ -47,6 +49,10 @@ export function memoryRepo(recipients: string[] = []): Repo & { readings: any[];
       return id;
     },
     async finishRun(id, status, detail) { Object.assign(runs.find((r) => r.id === id)!, { status, detail }); },
+    async lastOkRun() {
+      const ok = runs.filter((r) => r.status === 'ok' && r.detail !== 'dry-run').map((r) => r.startedAt.getTime());
+      return ok.length ? new Date(Math.max(...ok)) : null;
+    },
   };
 }
 
@@ -95,6 +101,12 @@ export function supabaseRepo(url: string, key: string): Repo {
     },
     async finishRun(id, status, detail) {
       check((await db.from('urea_job_runs').update({ status, detail: detail?.slice(0, 1000) ?? null, finished_at: new Date().toISOString() }).eq('id', id)).error, 'finish run');
+    },
+    async lastOkRun() {
+      const { data, error } = await db.from('urea_job_runs').select('started_at').eq('status', 'ok').neq('detail', 'dry-run')
+        .order('started_at', { ascending: false }).limit(1);
+      check(error, 'last ok run');
+      return data?.length ? new Date(data[0].started_at as string) : null;
     },
   };
 }
